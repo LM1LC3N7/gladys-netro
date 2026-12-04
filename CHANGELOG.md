@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
 ### Added
 
 - Netro controllers through the Netro Public API: status, watering now,
@@ -31,3 +33,6 @@ the notes of the version's GitHub Release.
 - A 429, 5xx or code 3 answered to a stop pauses the reads too (the stop is
   still sent again); the "Check" button answers within 25 s.
 - A stop that could never leave holds the starts for its 10 minutes only.
+
+[Unreleased]: https://github.com/LM1LC3N7/gladys-netro/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/LM1LC3N7/gladys-netro/releases/tag/v0.1.1
