@@ -1,177 +1,156 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Netro",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Netro sprinkler controllers and Whisperer sensors: zones, soil moisture, watering, stop.",
+    "fr": "Programmateurs d'arrosage et sondes Whisperer Netro : zones, humidité du sol, arrosage, arrêt."
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "version": "0.1.0",
+  "docker_image": "ghcr.io/lm1lc3n7/gladys-netro:0.1.0",
+  "gladys_version": ">=5.3.0",
+  "cover_image": "https://raw.githubusercontent.com/LM1LC3N7/gladys-netro/main/cover.png",
+  "categories": ["appliances", "environment"],
+  "transports": ["cloud"],
+  "countries": ["US"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your Netro devices, through the Netro Public API",
+        "fr": "Vos appareils Netro, par l'API publique de Netro"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The status, the zones and the soil moisture of a Netro sprinkler controller (Sprite, Spark, Pixie), and the readings of a Whisperer sensor, through the official Netro Public API (internet needed). The serial number of each device is its key: the Netro app shows it in the settings of the device. Each serial number has 2,000 calls a day; the integration keeps well below. Then add the devices from the Discovery tab. Never tested with a real device. Unofficial integration, not affiliated with Netro Inc.",
+        "fr": "L'état, les zones et l'humidité du sol d'un programmateur d'arrosage Netro (Sprite, Spark, Pixie), et les mesures d'une sonde Whisperer, par l'API publique officielle de Netro (internet nécessaire). Le numéro de série de chaque appareil est sa clé : l'application Netro l'affiche dans les réglages de l'appareil. Chaque numéro de série a 2 000 appels par jour ; l'intégration reste bien en dessous. Ajoutez ensuite les appareils depuis l'onglet Découverte. Jamais testé avec un vrai appareil. Intégration non officielle, sans lien avec Netro Inc."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/LM1LC3N7/gladys-netro/blob/main/docs/fr.md",
+          "label": { "en": "Guide (French)", "fr": "Guide (français)" }
+        },
+        {
+          "url": "https://github.com/LM1LC3N7/gladys-netro/blob/main/docs/en.md",
+          "label": { "en": "Guide (English)", "fr": "Guide (anglais)" }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "controller_serial",
+      "type": "secret",
+      "label": {
+        "en": "Serial number of the controller",
+        "fr": "Numéro de série du programmateur"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "Netro app: Settings, your controller, serial number. It is the key of the Netro Public API and gives full access to the controller: kept by Gladys in its database, never shown again, sent only to Netro (api.netrohome.com).",
+        "fr": "Application Netro : Réglages, votre programmateur, numéro de série. C'est la clé de l'API publique de Netro, qui donne tout accès au programmateur : ce champ est gardé par Gladys dans sa base, jamais réaffiché, envoyé seulement à Netro (api.netrohome.com)."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": false
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "sensor_serial",
+      "type": "secret",
+      "label": {
+        "en": "Serial number of the Whisperer sensor (optional)",
+        "fr": "Numéro de série de la sonde Whisperer (facultatif)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Netro app: Settings, Sensors, serial number. Kept by Gladys in its database, never shown again, sent only to Netro (api.netrohome.com).",
+        "fr": "Application Netro : Réglages, Sondes, numéro de série. Ce champ est gardé par Gladys dans sa base, jamais réaffiché, envoyé seulement à Netro (api.netrohome.com)."
+      },
+      "required": false
+    },
+    {
+      "key": "poll_interval",
+      "type": "number",
+      "label": {
+        "en": "Refresh interval of the controller (s)",
+        "fr": "Intervalle de rafraîchissement du programmateur (s)"
+      },
+      "description": {
+        "en": "From 120 to 3,600 seconds. Never sooner, even after a restart. The moisture of the zones is read once an hour, the sensor every 30 minutes.",
+        "fr": "De 120 à 3 600 secondes. Jamais plus souvent, même après un redémarrage. L'humidité des zones est lue une fois par heure, la sonde toutes les 30 minutes."
       },
       "required": false,
       "default": 300,
-      "min": 60,
+      "min": 120,
       "max": 3600
+    },
+    {
+      "key": "watering_section",
+      "type": "section",
+      "label": {
+        "en": "Starting and stopping the watering",
+        "fr": "Démarrage et arrêt de l'arrosage"
+      },
+      "description": {
+        "en": "Each zone has a Start and a Stop button, never a switch; the controller has \"Stop all watering\". Starting opens a valve: refused until you allow it below, and decided on a read of the controller just before. A zone waters for the length below, 60 minutes at most. Stopping needs no permission and is not held by a pause, the daily calls kept, a refused serial number, a start or a read in progress; it cancels a start not sent yet. The Netro API only stops the whole controller: every Stop button stops all the zones. Without the serial number of the controller, nothing can be sent.",
+        "fr": "Chaque zone a un bouton Démarrer et un bouton Arrêter, jamais un interrupteur ; le programmateur a « Arrêter tout l'arrosage ». Démarrer ouvre une vanne : refusé tant que vous ne l'autorisez pas ci-dessous, et décidé sur une lecture du programmateur juste avant. Une zone arrose pendant la durée ci-dessous, 60 minutes au plus. Arrêter ne demande aucune autorisation et n'est retenu ni par une pause, ni par les appels du jour mis de côté, ni par un numéro de série refusé, ni par un démarrage ou une lecture en cours ; cela annule un démarrage pas encore envoyé. L'API Netro n'arrête que le programmateur entier : chaque bouton Arrêter arrête toutes les zones. Sans le numéro de série du programmateur, rien ne peut être envoyé."
+      }
+    },
+    {
+      "key": "allow_start",
+      "type": "boolean",
+      "label": {
+        "en": "Allow starting a zone",
+        "fr": "Autoriser le démarrage d'une zone"
+      },
+      "description": {
+        "en": "Off by default: the controller is only read and stopped. On: the dashboard, the scenes and the voice assistants can start watering.",
+        "fr": "Désactivé par défaut : le programmateur est seulement lu et arrêté. Activé : le tableau de bord, les scènes et les assistants vocaux peuvent démarrer l'arrosage."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "watering_minutes",
+      "type": "number",
+      "label": {
+        "en": "Watering length of a zone started from Gladys (min)",
+        "fr": "Durée d'arrosage d'une zone démarrée depuis Gladys (min)"
+      },
+      "description": {
+        "en": "From 1 to 60 minutes. The controller closes the valve by itself at the end.",
+        "fr": "De 1 à 60 minutes. Le programmateur referme seul la vanne à la fin."
+      },
+      "required": false,
+      "default": 10,
+      "min": 1,
+      "max": 60
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms des fonctionnalités"
+      },
+      "description": {
+        "en": "Used for the names of the features added from now on, the status text and the command errors.",
+        "fr": "Sert aux noms des fonctionnalités ajoutées désormais, au texte de l'état et aux erreurs des commandes."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        { "value": "fr", "label": { "en": "French", "fr": "Français" } },
+        { "value": "en", "label": { "en": "English", "fr": "Anglais" } }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "check_account",
+      "label": {
+        "en": "Check the devices",
+        "fr": "Vérifier les appareils"
+      },
+      "description": {
+        "en": "Shows what Netro answered and the calls left today (never read sooner than the refresh interval). After a refused serial number, tries it once again.",
+        "fr": "Affiche ce que Netro a répondu et les appels restants aujourd'hui (jamais relu plus vite que l'intervalle de rafraîchissement). Après un numéro de série refusé, le réessaie une fois."
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
-    }
-  ],
-  "scene_triggers": [
-    {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
-      "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
-      },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
-        }
-      ],
-      "variables": [
-        {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
-        }
-      ]
-    }
-  ],
-  "scene_actions": [
-    {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
-      },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
-        {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
-        }
-      ]
-    }
-  ],
-  "widgets": [
-    {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
-      },
-      "icon": "activity",
-      "action_timeout_seconds": 15
     }
   ]
 }

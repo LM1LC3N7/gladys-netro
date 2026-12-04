@@ -1,67 +1,105 @@
-# Template de démonstration
+# Netro
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Cette intégration relie à Gladys un programmateur d'arrosage **Netro** (Sprite,
+Spark, Pixie) et, si vous en avez une, une sonde **Whisperer**, par l'**API
+publique officielle de Netro** (Netro Public API, `api.netrohome.com`). Il faut
+une connexion à internet : Netro n'offre pas d'API locale.
+
+Intégration non officielle, sans lien avec Netro Inc.
+
+Jamais testé avec un vrai appareil : elle a été écrite d'après le manuel de l'API publique de Netro et
+vérifiée sur un faux serveur qui en reprend les réponses.
 
 ## Ce que vous obtenez
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+- **Le programmateur** : son état (en ligne, arrosage en cours, en veille, hors
+  ligne…), « Arrosage en cours », « Veille », et le bouton « Arrêter tout
+  l'arrosage ».
+- **Chaque zone active** : « Arrosage » (oui/non), « Humidité du sol » (en %,
+  estimée par Netro une fois par jour), et les boutons « Démarrer l'arrosage » et
+  « Arrêter tout l'arrosage ».
+- **La sonde Whisperer** : humidité du sol (%), température (°C), luminosité
+  (lux).
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
+1. Dans l'application Netro, ouvrez **Réglages**, votre programmateur, et notez
+   son **numéro de série**. Pour une sonde : **Réglages**, **Sondes**, numéro de
+   série.
+2. Dans Gladys, saisissez ces numéros dans la configuration de l'intégration.
+   Le numéro de série est la clé de l'API de Netro et donne tout accès à
+   l'appareil : Gladys le garde dans sa base, ne le réaffiche jamais, et
+   l'intégration ne l'envoie qu'à Netro. Il n'apparaît dans aucun journal, aucun
+   état ni aucun fichier de l'intégration.
+3. Ajoutez le programmateur, ses zones et la sonde depuis l'onglet
+   **Découverte**.
 
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+Le bouton **Vérifier les appareils** affiche ce que Netro a répondu et les appels
+restants pour la journée. Il ne relit pas plus vite que l'intervalle de
+rafraîchissement ; après un numéro de série refusé, il le réessaie une fois.
 
-## Actions
+## Lectures et quota de Netro
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+Netro accorde **2 000 appels par jour** à chaque numéro de série, remis à zéro à
+minuit UTC. L'intégration lit :
 
-## Scènes
+- le programmateur toutes les 5 minutes par défaut (de 2 à 60 minutes), plus la
+  liste des arrosages seulement pendant un arrosage ;
+- l'humidité des zones une fois par heure ;
+- la sonde toutes les 30 minutes (elle mesure environ une fois par heure) ; une
+  mesure de plus de deux heures n'est pas publiée, et une même mesure n'est
+  publiée qu'une fois.
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+Les appels du jour sont comptés et gardés dans `/data`. Les lectures s'arrêtent
+100 appels avant la limite, pour garder de quoi démarrer et arrêter. Si Netro
+demande d'attendre (HTTP 429 ou 5xx), les lectures s'arrêtent de 1 minute à
+6 heures ; si les appels du jour sont épuisés, jusqu'à la remise à zéro.
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+Un numéro de série refusé par Netro n'est plus envoyé : seules deux empreintes
+de 8 bits sont gardées dans `/data`. Il est réessayé quand vous en saisissez un
+autre ou que vous cliquez sur **Vérifier les appareils**.
 
-## Tableau de bord
+## Démarrer et arrêter
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Ce sont des boutons, pas des interrupteurs : un « tout éteindre » ou un
+assistant vocal ne peut pas ouvrir une vanne par erreur.
 
-## Dépannage
+**Démarrer** ouvre une vanne : c'est **désactivé par défaut**. Activez
+« Autoriser le démarrage d'une zone » pour le permettre. La zone arrose pendant
+la durée configurée (de 1 à 60 minutes, 10 par défaut) et le programmateur
+referme seul la vanne. Avant d'envoyer, l'intégration relit le programmateur : la
+zone doit être active et le programmateur en ligne ou en train d'arroser. Un
+démarrage est refusé sans rien envoyer si l'option est désactivée, si le
+programmateur est en veille ou hors ligne, si Netro a demandé d'attendre, si les
+appels du jour sont épuisés, si Netro a refusé le numéro de série, si `/data` ne peut pas être écrit, si un autre démarrage est en cours d'envoi, si un arrêt
+attend encore d'être envoyé, ou si une zone vient d'être démarrée et n'est pas
+encore vue en arrosage (2 minutes au plus).
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+**Arrêter** ne demande aucune autorisation. L'API de Netro arrête le
+programmateur entier (l'arrosage en cours et les arrosages manuels à venir) :
+chaque bouton Arrêter arrête donc toutes les zones. L'arrêt n'est retenu ni par
+l'option, ni par une pause demandée par Netro, ni par les appels mis de côté, ni
+par un numéro de série refusé, ni par une lecture ou un démarrage en cours, ni
+par `/data` ; il annule un démarrage pas encore envoyé.
+
+L'arrêt est refusé sans envoi dans un seul cas : **aucun numéro de série du
+programmateur** n'est connu (configuration vide ou pas encore lue depuis Gladys).
+Netro peut ensuite le refuser (numéro de série refusé, appels du jour épuisés).
+S'il n'a pas pu partir ou n'a pas été confirmé, il est gardé dans `/data` et
+renvoyé 20 secondes, 1 minute et 3 minutes plus tard (3 fois au plus, dans les
+10 minutes), y compris après un redémarrage de l'intégration, avant la première
+lecture. Pendant les 2 minutes qui suivent un arrêt, si une lecture montre encore
+un arrosage commencé avant lui, il est renvoyé (3 fois au plus) ; un arrosage
+lancé ensuite par Netro ou par l'application n'est pas visé.
+
+Si une commande a pu partir sans réponse claire, Gladys affiche « envoyée, sans
+confirmation » et relit le programmateur 15 et 45 secondes plus tard.
+
+## Limites connues
+
+- Un seul programmateur et une seule sonde par installation.
+- Les identifiants des appareils dans Gladys ne contiennent pas le numéro de
+  série (c'est un secret) : remplacer le programmateur garde les mêmes appareils
+  Gladys.
+- La réponse de `info.json` pour une sonde n'est pas décrite par le manuel de
+  Netro : son nom peut rester « Netro Whisperer ».

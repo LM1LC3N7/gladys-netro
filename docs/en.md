@@ -1,61 +1,94 @@
-# Demo Devices Template
+# Netro
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+This integration connects a **Netro** sprinkler controller (Sprite, Spark,
+Pixie) and, if you have one, a **Whisperer** sensor to Gladys, through the
+**official Netro Public API** (`api.netrohome.com`). An internet connection is
+needed: Netro offers no local API.
+
+Unofficial integration, not affiliated with Netro Inc.
+
+Never tested with a real device: it was written from the manual of the Netro Public API and checked
+against a fake server giving its answers.
 
 ## What you get
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+- **The controller**: its status (online, watering, standby, offline…),
+  "Watering now", "Standby", and the "Stop all watering" button.
+- **Each enabled zone**: "Watering" (yes/no), "Soil moisture" (%, estimated by
+  Netro once a day), and the "Start watering" and "Stop all watering" buttons.
+- **The Whisperer sensor**: soil moisture (%), temperature (°C), light (lux).
 
-## Configuration
+## Setup
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+1. In the Netro app, open **Settings**, your controller, and note its **serial
+   number**. For a sensor: **Settings**, **Sensors**, serial number.
+2. In Gladys, type these numbers in the configuration of the integration. The
+   serial number is the key of the Netro API and gives full access to the
+   device: Gladys keeps it in its database and never shows it again, and the
+   integration sends it only to Netro. It is in no log, no status and no file of
+   the integration.
+3. Add the controller, its zones and the sensor from the **Discovery** tab.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+The **Check the devices** button shows what Netro answered and the calls left
+today. It does not read sooner than the refresh interval; after a refused serial
+number, it tries it once again.
 
-## Actions
+## Reads and the Netro quota
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+Netro gives each serial number **2,000 calls a day**, reset at midnight UTC.
+The integration reads:
 
-## Scenes
+- the controller every 5 minutes by default (2 to 60 minutes), plus the list of
+  waterings only while it waters;
+- the moisture of the zones once an hour;
+- the sensor every 30 minutes (it measures about once an hour); a sample older
+  than two hours is not published, and a sample is published once.
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+The calls of the day are counted and kept in `/data`. The reads stop 100 calls
+before the limit, to keep room for starting and stopping. When Netro asks to
+wait (HTTP 429 or 5xx), the reads stop for 1 minute to 6 hours; when the calls
+of the day are spent, until the reset.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+A serial number Netro refused is not sent again: only two 8-bit fingerprints are
+kept in `/data`. It is tried again when you type another one or click **Check
+the devices**.
 
-## Dashboard
+## Starting and stopping
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+These are buttons, not switches: a "turn everything off" or a voice assistant
+cannot open a valve by mistake.
 
-## Troubleshooting
+**Start** opens a valve: it is **off by default**. Turn on "Allow starting a
+zone" to permit it. The zone waters for the configured length (1 to 60 minutes,
+10 by default) and the controller closes the valve by itself. Before sending,
+the integration reads the controller again: the zone must be enabled and the
+controller online or watering. A start is refused unsent when the option is
+off, the controller is in standby or offline, Netro asked to wait, the calls of
+the day are spent, Netro refused the serial number, `/data` cannot be written, another start is on its way, a stop still waits to be sent, or
+a zone was just started and is not seen watering yet (2 minutes at most).
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+**Stop** needs no permission. The Netro API stops the whole controller (the
+watering running and the manual waterings to come): every Stop button stops all
+the zones. A stop is not held by the option, a pause asked by Netro, the calls
+kept aside, a refused serial number, a read or a start in progress, nor
+`/data`; it cancels a start not sent yet.
+
+A stop is refused unsent in one case only: **no serial number of the
+controller** is known (empty configuration, or not read from Gladys yet). Netro
+may then refuse it (serial number refused, calls of the day spent). When it
+could not leave or was not confirmed, it is kept in `/data` and sent again
+20 seconds, 1 minute and 3 minutes later (3 times at most, within 10 minutes),
+also after a restart of the integration, before the first read. For 2 minutes
+after a stop, a read still showing a watering started before it sends it again
+(3 times at most); a watering started later by Netro or the app is left alone.
+
+When a command may have left without a clear answer, Gladys says "sent, without
+confirmation" and reads the controller 15 and 45 seconds later.
+
+## Known limits
+
+- One controller and one sensor per installation.
+- The ids of the devices in Gladys do not hold the serial number (a secret):
+  replacing the controller keeps the same Gladys devices.
+- The answer of `info.json` for a sensor is not described by the Netro manual:
+  its name may stay "Netro Whisperer".

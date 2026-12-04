@@ -1,0 +1,182 @@
+[
+  {
+    "name": "a 401 with code 1 taken as a refused key",
+    "file": "src/netro/client.js",
+    "from": "&& status === 400) {",
+    "to": ") {"
+  },
+  {
+    "name": "the size cap not checked while the body arrives",
+    "file": "src/netro/http.js",
+    "from": "if (size > maxBytes) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a guard dated in the future kept",
+    "file": "src/store.js",
+    "from": "|| guard.at > now) {",
+    "to": ") {"
+  },
+  {
+    "name": "a /data over 1 MB read",
+    "file": "src/store.js",
+    "from": "info.size > MAX_FILE_BYTES",
+    "to": "false"
+  },
+  {
+    "name": "an unreadable /data taken as empty",
+    "file": "src/store.js",
+    "from": "if (err?.code === 'ENOENT') {",
+    "to": "if (true) {"
+  },
+  {
+    "name": "/data written over while unreadable",
+    "file": "src/app.js",
+    "from": "if (!this.storeOk || !this.data) {",
+    "to": "if (!this.data) {"
+  },
+  {
+    "name": "the refused value in memory ignored (fingerprints only)",
+    "file": "src/app.js",
+    "from": "state.blocked = state.refusedValue === key;",
+    "to": "state.blocked = Boolean(this.data.roles[role].refused);"
+  },
+  {
+    "name": "the refusal fingerprints not compared",
+    "file": "src/app.js",
+    "from": "state.blocked = Boolean(kept && kept.a === fp.a && kept.b === fp.b);",
+    "to": "state.blocked = false;"
+  },
+  {
+    "name": "a stop does not cancel a start waiting for its connection",
+    "file": "src/app.js",
+    "from": "    this.stopEpoch += 1;\n    this.startAbort?.abort();",
+    "to": "    this.startAbort?.abort();"
+  },
+  {
+    "name": "our call count ignored",
+    "file": "src/app.js",
+    "from": "API.dailyLimit - quota.used, ",
+    "to": ""
+  },
+  {
+    "name": "no read reserve",
+    "file": "src/app.js",
+    "from": "return this.quotaLeft(role) > API.readReserve;",
+    "to": "return this.quotaLeft(role) > 0;"
+  },
+  {
+    "name": "the quota pause ignores the reset",
+    "file": "src/app.js",
+    "from": "(reset ?? nextMidnight) - wall + 60_000",
+    "to": "0"
+  },
+  {
+    "name": "Retry-After ignored",
+    "file": "src/app.js",
+    "from": "Math.max(err.retryAfter ?? grown, TIMINGS.pauseMin)",
+    "to": "Math.max(grown, TIMINGS.pauseMin)"
+  },
+  {
+    "name": "a stale moisture published",
+    "file": "src/app.js",
+    "from": ".filter(([, m]) => m.date >= oldest)",
+    "to": ""
+  },
+  {
+    "name": "a stale sensor sample published",
+    "file": "src/app.js",
+    "from": "serverNow - sample.time <= TIMINGS.sensorFresh",
+    "to": "true"
+  },
+  {
+    "name": "a sensor sample published twice",
+    "file": "src/app.js",
+    "from": "(this.data.sensorLast !== undefined && sample.time <= this.data.sensorLast)",
+    "to": "false"
+  },
+  {
+    "name": "a start with another value than a press",
+    "file": "src/app.js",
+    "from": "if (value !== 1) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "the stop not retried at once when it could not leave",
+    "file": "src/app.js",
+    "from": "if (tries === 1 && !err?.sent && deadline - this.monotonic() > 250) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a start that left before the stop does not keep the guard",
+    "file": "src/app.js",
+    "from": "      stop.sticky ||\n",
+    "to": ""
+  },
+  {
+    "name": "a watering started after the stop stopped too",
+    "file": "src/app.js",
+    "from": "s.start < stop.server",
+    "to": "true"
+  },
+  {
+    "name": "the option not checked",
+    "file": "src/app.js",
+    "from": "if (!this.config?.allowStart) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "the option not checked again before the first byte",
+    "file": "src/app.js",
+    "from": "      this.checkStartAllowed();\n      if (this.data.stop?.pending) {",
+    "to": "      if (this.data.stop?.pending) {"
+  },
+  {
+    "name": "a stop not checked before the first byte of a start",
+    "file": "src/app.js",
+    "from": "      if (this.stopEpoch !== epoch) {",
+    "to": "      if (false) {"
+  },
+  {
+    "name": "a second start inside the start guard",
+    "file": "src/app.js",
+    "from": "if (this.data.start && wall < this.data.start.until) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a start in standby or offline",
+    "file": "src/app.js",
+    "from": "if (info.status !== 'ONLINE' && info.status !== 'WATERING') {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a start whose guard was not saved",
+    "file": "src/app.js",
+    "from": "if (!saved.ok || saved.value !== true) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a start sent past its deadline",
+    "file": "src/app.js",
+    "from": "if (this.monotonic() >= deadline) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "the watering length not capped",
+    "file": "src/app.js",
+    "from": "      const duration = Math.min(\n        WATERING_MINUTES.max,\n",
+    "to": "      const duration = Math.min(\n        100000,\n"
+  },
+  {
+    "name": "a stale value published at deviceCreated",
+    "file": "src/app.js",
+    "from": "mono - last.at <= this.config.pollInterval * 1000",
+    "to": "true"
+  },
+  {
+    "name": "a disabled zone started",
+    "file": "src/app.js",
+    "from": "      if (!zone || !zone.enabled) {",
+    "to": "      if (!zone) {"
+  }
+]

@@ -1,45 +1,96 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// The configuration: the manifest `config_schema` values, normalized so the
+// rest of the code never deals with strings typed in a form. The serial
+// numbers are the API keys: kept here only, never logged, never in /data,
+// never in a status or an error (only two 8-bit salted fingerprints of a key
+// Netro REFUSED are kept in /data, removed at the first success).
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+import { POLL_INTERVAL, WATERING_MINUTES } from './constants.js';
+
+/** Defaults, mirrored by the manifest (checked by test/manifest.test.js). */
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  allow_start: false,
+  watering_minutes: WATERING_MINUTES.default,
+  poll_interval: POLL_INTERVAL.default,
+  language: 'fr',
+};
+
+/** The optional fields without a default in the manifest (the serials are secrets). */
+const OPTIONAL = { controller_serial: '', sensor_serial: '' };
+
+/** A serial number as the Netro app shows it: letters and digits (separators dropped). */
+const SERIAL = /^[A-Za-z0-9]{6,32}$/;
+
+/** A text read from Netro, without control characters, trimmed and cut. */
+export function cleanText(value, max) {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  let out = '';
+  for (const char of value.slice(0, max * 4)) {
+    const code = char.codePointAt(0);
+    if (code >= 0x20 && code !== 0x7f && !(code >= 0x80 && code <= 0x9f)) {
+      out += char;
+    }
+  }
+  return [...out.trim()].slice(0, max).join('').trim();
+}
+
+/** Only `true` (or the text "true") allows: anything else, missing included, refuses. */
+const strictTrue = (value) => value === true || value === 'true';
+
+/** A number typed in the form: a finite number, or undefined ('' and null are not 0). */
+export function numberOf(value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value === 'string' && /^\s*-?\d{1,6}(\.\d{1,6})?\s*$/.test(value)) {
+    return Number(value);
+  }
+  return undefined;
+}
+
+const bounded = (value, { default: fallback, min, max }) => {
+  const number = numberOf(value);
+  return number === undefined ? fallback : Math.min(max, Math.max(min, Math.round(number)));
 };
 
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * A serial typed in the form: spaces, dashes and colons dropped (the app
+ * may show it grouped). `{ serial }` or `{ problem: 'missing' | 'invalid' }`.
  */
+export function parseSerial(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return { problem: 'missing' };
+  }
+  if (typeof raw !== 'string' || raw.length > 100) {
+    return { problem: 'invalid' };
+  }
+  // Spaces, dashes and colons only: a control character is refused, never dropped.
+  const text = raw.replace(/[ :-]/g, '');
+  if (text === '') {
+    return { problem: 'missing' };
+  }
+  return SERIAL.test(text) ? { serial: text } : { problem: 'invalid' };
+}
+
 export function normalizeConfig(raw = {}) {
+  const c = { ...DEFAULT_CONFIG, ...OPTIONAL };
+  for (const [key, value] of Object.entries(raw ?? {})) {
+    if (Object.hasOwn(c, key) && value != null) {
+      c[key] = value;
+    }
+  }
+  const controller = parseSerial(c.controller_serial);
+  const sensor = parseSerial(c.sensor_serial);
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    /** The keys, or undefined (none, or unusable: said in the status). */
+    keys: { controller: controller.serial, sensor: sensor.serial },
+    problems: { controller: controller.problem, sensor: sensor.problem },
+    allowStart: strictTrue(c.allow_start),
+    wateringMinutes: bounded(c.watering_minutes, WATERING_MINUTES),
+    pollInterval: bounded(c.poll_interval, POLL_INTERVAL),
+    language: c.language === 'en' ? 'en' : 'fr',
   };
 }

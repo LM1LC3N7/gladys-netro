@@ -1,84 +1,66 @@
 # CLAUDE.md
 
-Project rules for coding assistants (Claude Code reads this file) and for human
-contributors.
+Project rules for coding assistants (Claude Code reads this file) and for
+human contributors.
 
 ## What this is
 
-A Gladys Assistant **external integration**: a Node.js service (Node 22+, ESM,
-no build step) that runs in its own sandboxed Docker container and talks to
-Gladys through
-[`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js),
-its only runtime dependency. It started from the official JavaScript template.
+A Gladys Assistant **external integration** of type `device`: a Node.js
+service (Node 22+, ESM, no build step) in its own sandboxed Docker container,
+talking to Gladys through `@gladysassistant/integration-sdk`. It reads a
+**Netro** sprinkler controller and a **Whisperer** sensor through the Netro
+Public API (cloud, `api.netrohome.com`, the serial number is the key) and
+exposes the controller, its enabled zones and the sensor as Gladys devices,
+with start and stop buttons. Unofficial: not affiliated with Netro Inc.
 
 ## Commands
 
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/commands.test.js         # one file
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
-npm run format                            # Prettier, fix in place
+npm run audit                             # npm audit --omit=dev
+npm run cover                             # regenerates cover.png (800×534)
+node scripts/mutants.mjs                  # mutants of scripts/mutants.json
 npx github:GladysAssistant/integration-store .   # store admission checks
 ```
-
-The CI (`.github/workflows/ci.yml`) runs `format:check`, `lint` and `test` on
-Node 22 and 24, and builds the Docker image: run the three commands before
-pushing.
 
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
-.github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
+index.js               SDK wiring only (handlers registered before connect())
+src/handlers.js        the SDK handlers -> NetroApp (shared with the tests)
+src/app.js             polling, quota, pauses, refused keys, start/stop, status
+src/netro/http.js      the only network access: one HTTPS request, bounded
+src/netro/client.js    the NPA envelope and error codes, the calls
+src/netro/parse.js     strict parsing of the answers
+src/netro/errors.js    the failure kinds; mayHaveLeft()
+src/model.js           Gladys devices and values (pure)
+src/store.js           /data (never a serial number), sanitize, FileStore
+src/publisher.js       states within 300 per minute
+src/config.js          the configuration, normalized
+src/i18n.js            the texts, English and French
+test/                  node --test on the SDK's fake Gladys, a fake Netro API
+                       (test/helpers/fakeNetro.js) and the virtual clock
+                       (test/kit/clock.mjs, from gladys-testkit)
 ```
 
 ## Rules
 
-- **External ids are forever.** Build them with
-  `gladys.externalIds(type, platformId)`, `platformId` being the unique id the
-  platform gives the device (serial, cloud id, MAC), never a label. Gladys keys
-  devices, their history, scenes and dashboards on them: changing one creates a
-  new device and orphans the old one. The same goes for every key users store:
-  manifest `config_schema`, `actions`, widget and scene keys, feature keys.
-- **Every feature carries `name`, `min`, `max`, `read_only` and
-  `has_feedback`**, even where they mean nothing: Gladys stores them NOT NULL.
-  `min`/`max` are `0`/`1` for a binary feature, the real range for a numeric
-  one, `0`/`0` for a feature without a range (text, image...). A missing one
-  can pass the publication on a core that does not check it, then fail when
-  the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
-  checks them.
-- **The container rootfs is read-only.** Write only under `/data`, the one
-  writable volume. Never log tokens, passwords or API keys.
-- **Versions belong to the Release workflow** (Actions → Release). Never edit
-  `version` in `package.json` or in the manifest, nor the `docker_image` tag,
-  by hand — except on the README's hand-pushed tag path, which bumps all three
-  together before tagging. `test/manifest.test.js` checks they agree.
-- **Changelog.** Every user-visible change adds a line under `## [Unreleased]`
-  in `CHANGELOG.md` (`### Added`, `Changed`, `Fixed`, `Removed`, `Security`).
-  Never write a version heading: the Release workflow moves the section, and it
-  becomes the notes of the GitHub Release.
-- **Manifest.** Texts are multi-language objects `{ "en": ..., "fr": ... }`:
-  `label`, `description` and `placeholder` alike, never a plain string. The
-  catalog `description` holds 10 to 100 characters per language. A field the
-  older cores do not know needs a higher `gladys_version` minimum
-  (`categories`: 4.86.0; `widgets`, `scene_triggers`, `scene_actions`,
-  `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
-  code (defaults, action, scene and widget handlers): change both sides
-  together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
-- **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
-  in English. Tests never touch the network.
+- **External ids are frozen**: `netro:controller`, `netro-zone:<ith>`,
+  `netro-sensor:sensor`, and the feature keys in src/model.js. The serial
+  number never enters an id, a log, a status, an error or /data.
+- **Starting opens a valve**: off by default, checked on arrival, after the
+  fresh read and in `beforeSend`; the guard is saved to /data before the first
+  byte. Never a `switch` nor a commandable `binary`.
+- **Stopping is never held** except without a controller serial number; see the
+  header of src/app.js for the full rules, and keep docs/*.md in sync.
+- **Two clocks**: `monotonic` for every pace, pause, guard and deadline;
+  `now` (wall) only for /data and the UTC day of the quota.
+- **Quota**: 2,000 calls a day per key; reads stop 100 calls before it.
+- Versions belong to the Release workflow; the version is read from
+  package.json at run time, never written in the code nor the tests.
+- Every user-visible change adds a line under `## [Unreleased]` in
+  CHANGELOG.md. User texts are in English and French.
