@@ -35,6 +35,8 @@
       kept"): a pending stop is then lost at that restart. Bring it back with
       `at` clamped to now instead, with a test.
 
+- Review r2 minors (`_lots/lot28/reviews/netro-r2.md`): m1, a click on "Check" during the ≤ 2 s /data load reads Netro despite a 429 pause kept in /data and shows "/data unreadable" (one call): await `this.loading` in `check()` and `doPoll()`, with a test; m2, a pending stop is dropped if the wall clock goes back during a restart (`sanitize` drops a future date): bring `at` back to the load time for a pending stop instead of dropping it.
+
 ## Mutants
 
 - Equivalent, not killed: "the stop resends without limit" (the bound of
