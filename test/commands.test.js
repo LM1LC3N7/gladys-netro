@@ -286,7 +286,7 @@ test('a start after a confirmed stop is allowed and is not stopped by its guard'
   assert.equal(env.net.count('stop_water.json'), 1);
 });
 
-test('every command is answered within 4.5 s, even when Netro is slow', async (t) => {
+test('every command is answered within 3.5 s of its arrival, even when Netro is slow', async (t) => {
   const clock = testClock({ start: START });
   const net = fakeNetro(clock);
   const env = await ready(t, { clock, net, config: ALLOW });
@@ -299,7 +299,7 @@ test('every command is answered within 4.5 s, even when Netro is slow', async (t
       answered = clock.monotonic();
     });
     await env.wait(5 * SECOND);
-    assert.ok(answered !== undefined && answered - at <= 4500, `${id}: ${answered - at}`);
+    assert.ok(answered !== undefined && answered - at <= 3550, `${id}: ${answered - at}`);
   }
 });
 

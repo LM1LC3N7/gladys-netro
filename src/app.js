@@ -7,7 +7,8 @@
 // Two clocks: `now` (wall clock) is used for /data and the UTC day of the
 // quota only; `monotonic` paces the reads, the pauses, the guards and the
 // command deadlines, so a wall clock set back or forward never stops nor
-// hurries them.
+// hurries them. A pause or a guard read from /data is brought onto the
+// monotonic clock once, at the load (`restoreRoles`, `guardTimes`).
 //
 // Reads (each key has its own 2,000 calls a day, reset at midnight UTC):
 //   - controller, every interval (2 to 60 min, 5 by default): info.json (name,
@@ -15,10 +16,13 @@
 //     zones), plus moistures.json once an hour (Netro estimates them daily);
 //   - sensor, every 30 min (or the interval when longer): sensor_data.json,
 //     the latest sample published once (by its time), only when it is less
-//     than 2 h old by the server clock; info.json once per process (its name);
+//     than 2 h old by the server clock; info.json once per process (its name;
+//     secondary: its failure, a code 1 or 4 included, never refuses the key,
+//     sensor_data.json alone decides);
 //   - never sooner than the interval (the time of the last try is in /data
 //     before the read); the reads stop 100 calls before the daily limit (kept
-//     for the commands); 429/5xx/code 5: a pause of 1 min to 6 h (Retry-After
+//     for the commands), a start 10 calls before it (kept for a stop and its
+//     resends); 429/5xx/code 5: a pause of 1 min to 6 h (Retry-After
 //     kept), persisted; code 3 (calls spent): paused until the announced reset;
 //     other failures: 1, 2, 5, 15 min, never sooner than the interval;
 //   - a key refused (code 1 or 4 in an HTTP 400): no more reads with it
@@ -36,11 +40,13 @@
 //   - Stop (the controller, or any zone: the API only stops everything):
 //     never held by the option, a pause, the read reserve, a refused key, a
 //     start or a read in progress, nor /data. It cancels on arrival a start not
-//     sent yet. Sent within 3.5 s, retried once at once if it could not leave;
-//     a stop not confirmed is kept (in /data) and sent again 20 s, 1 min and
-//     3 min later. For 2 min after it, a read still seeing a watering started
+//     sent yet. Sent within 2.8 s and answered within 3.5 s, retried once at
+//     once if it could not leave; a stop not confirmed is kept (in /data) and
+//     sent again 20 s, 1 min and 3 min later (3 resends in all, restarts
+//     included). For 2 min after it, a read still seeing a watering started
 //     before it (or any watering, when a start left before the stop) sends it
-//     again (3 times at most), unless a newer start left after it.
+//     again (3 times at most), unless a newer start left after it; after a
+//     restart within these 2 min, the follow-up reads are made all the same.
 //   - a command that may have reached Netro is never answered "not sent":
 //     "sent, without confirmation", then follow-up reads (15 s, 45 s).
 // -----------------------------------------------------------------------------
@@ -127,6 +133,9 @@ export class NetroApp {
     this.stopTimer = undefined;
     this.followTimers = new Set();
     this.saving = Promise.resolve(true);
+    /** The monotonic `{ at, until }` of each start or stop guard of `this.data`. */
+    this.guardMono = new WeakMap();
+    this.stopFollowed = undefined;
     this.stopEpoch = 0;
     this.startInFlight = false;
     this.startAbort = undefined;
@@ -262,6 +271,37 @@ export class NetroApp {
         state.lastTryMono = mono - Math.max(0, wall - kept.lastTry);
       }
     }
+    if (this.data.start) {
+      this.guardTimes(this.data.start, TIMINGS.startGuard);
+    }
+    if (this.data.stop) {
+      this.guardTimes(this.data.stop, TIMINGS.stopPending);
+    }
+  }
+
+  /**
+   * The monotonic times `{ at, until }` of a start or stop guard. Set when the
+   * guard is made; a guard read from /data is converted once (at the load),
+   * each bounded by `longest`: a wall clock set forward or back afterwards
+   * never ends nor stretches it.
+   */
+  guardTimes(guard, longest) {
+    let times = this.guardMono.get(guard);
+    if (!times) {
+      const wall = this.now();
+      const mono = this.monotonic();
+      times = {
+        at: mono - Math.min(Math.max(0, wall - guard.at), longest),
+        until: mono + Math.min(Math.max(0, guard.until - wall), longest),
+      };
+      this.guardMono.set(guard, times);
+    }
+    return times;
+  }
+
+  /** Whether the stop guard (pending or confirmed) is over, on the monotonic clock. */
+  stopOver(stop) {
+    return this.monotonic() > this.guardTimes(stop, TIMINGS.stopPending).until;
   }
 
   /** Saves /data (one write at a time, each bounded): resolves true when written. */
@@ -318,12 +358,13 @@ export class NetroApp {
     if (this.closed) {
       return;
     }
+    // Known before /data is read: a stop never waits for a slow volume.
+    const config = normalizeConfig(raw);
+    this.config = config;
     await this.ensureStore();
     if (this.closed) {
       return;
     }
-    const config = normalizeConfig(raw);
-    this.config = config;
     const keysKey = JSON.stringify(config.keys);
     if (keysKey !== this.keysKey) {
       const previous = this.keysKey ? JSON.parse(this.keysKey) : {};
@@ -343,9 +384,35 @@ export class NetroApp {
     // A stop kept from before the restart leaves before the first read.
     if (this.data.stop?.pending && config.keys.controller) {
       this.armStopRetry(0);
+    } else if (this.data.stop && config.keys.controller) {
+      this.followStopGuard();
     }
     this.setStatus();
     this.schedule();
+  }
+
+  /**
+   * A confirmed stop guard still alive at a restart: its follow-up reads (15 s
+   * and 45 s after the stop) are made within its remaining life, sooner than
+   * the interval, once per stop.
+   */
+  followStopGuard() {
+    const stop = this.data.stop;
+    if (this.stopFollowed === stop) {
+      return;
+    }
+    this.stopFollowed = stop;
+    const times = this.guardTimes(stop, TIMINGS.stopPending);
+    const left = times.until - this.monotonic();
+    if (left <= 0) {
+      return;
+    }
+    const delays = TIMINGS.followUps
+      .map((delay) => times.at + delay - this.monotonic())
+      .filter((delay) => delay >= 0 && delay < left);
+    for (const delay of delays.length > 0 ? delays : [0]) {
+      this.later(() => this.force(ROLES.CONTROLLER), delay);
+    }
   }
 
   /** Another key for a role: what Netro said of the previous one no longer holds. */
@@ -401,8 +468,12 @@ export class NetroApp {
     this.startAbort?.abort();
     this.publisher.stop();
     if (this.storeOk && this.data) {
-      // Never waits /data without bound.
-      await this.within(this.store.save(this.data), TIMINGS.saveTimeout);
+      // After the writes in progress (one at a time), never waiting /data without bound.
+      const data = this.data;
+      await this.within(
+        this.saving.then(() => this.store.save(data)),
+        TIMINGS.saveTimeout,
+      );
     }
   }
 
@@ -760,11 +831,12 @@ export class NetroApp {
           this.publishDevices();
         }
       } catch (err) {
-        // The sensor answer of info.json is not described by the manual: only a
-        // refused key or another kind of device stops here.
+        // The sensor answer of info.json is not described by the manual: only
+        // another kind of device, a pause or the quota stops here. A code 1 or
+        // 4 is not a refused key: sensor_data.json alone decides it.
         if (
           err instanceof NetroError &&
-          ['key', 'wrongKind', 'quota', 'busy', 'reserve'].includes(err.kind)
+          ['wrongKind', 'quota', 'busy', 'reserve'].includes(err.kind)
         ) {
           throw err;
         }
@@ -860,7 +932,9 @@ export class NetroApp {
     this.data = data;
     const at = this.now();
     // A start that may still be applied keeps the guard on any watering.
-    const sticky = this.startInFlight || Boolean(data.start && at < data.start.until);
+    const sticky =
+      this.startInFlight ||
+      Boolean(data.start && received < this.guardTimes(data.start, TIMINGS.startGuard).until);
     data.stop = {
       at,
       until: at + TIMINGS.stopPending,
@@ -868,6 +942,7 @@ export class NetroApp {
       resends: 0,
       ...(sticky ? { sticky } : {}),
     };
+    this.guardMono.set(data.stop, { at: received, until: received + TIMINGS.stopPending });
     data.start = undefined;
     // Not awaited: a stop never waits for /data.
     this.save();
@@ -890,7 +965,7 @@ export class NetroApp {
    */
   async sendStop(key, received) {
     const deadline = received + TIMINGS.commandSendBy;
-    const answerBy = received + TIMINGS.commandSendBy + 800;
+    const answerBy = received + TIMINGS.commandAnswerBy;
     let tries = 0;
     for (;;) {
       tries += 1;
@@ -917,6 +992,10 @@ export class NetroApp {
         if (tries === 1 && !err?.sent && deadline - this.monotonic() > 250) {
           continue;
         }
+        if (err?.kind === 'busy' || err?.kind === 'quota') {
+          // The reads (and the starts) pause too; the stop itself is never held by it.
+          this.onFailure(ROLES.CONTROLLER, err);
+        }
         this.logger.warn(`Stopping the watering failed: ${reasonOf(err)}; sent again soon.`);
         this.keepStopPending();
         return { ok: false, err };
@@ -927,6 +1006,7 @@ export class NetroApp {
   stopConfirmed(meta) {
     const stop = this.data.stop;
     const at = stop?.at ?? this.now();
+    const atMono = stop ? this.guardTimes(stop, TIMINGS.stopPending).at : this.monotonic();
     this.data.stop = {
       at,
       until: at + TIMINGS.stopGuard,
@@ -935,6 +1015,9 @@ export class NetroApp {
       ...(stop?.sticky ? { sticky: true } : {}),
       ...(meta?.time !== undefined ? { server: meta.time } : {}),
     };
+    this.guardMono.set(this.data.stop, { at: atMono, until: atMono + TIMINGS.stopGuard });
+    // Its follow-up reads are armed here: a configuration saved meanwhile adds none.
+    this.stopFollowed = this.data.stop;
     this.save();
     this.followUps();
   }
@@ -946,6 +1029,8 @@ export class NetroApp {
     }
     stop.pending = true;
     stop.until = Math.max(stop.until, stop.at + TIMINGS.stopPending);
+    const times = this.guardTimes(stop, TIMINGS.stopPending);
+    times.until = Math.max(times.until, times.at + TIMINGS.stopPending);
     this.save();
     this.armStopRetry();
   }
@@ -970,8 +1055,9 @@ export class NetroApp {
   async resendStop() {
     const stop = this.data.stop;
     const key = this.config?.keys.controller;
-    if (!stop || !key || stop.resends >= TIMINGS.stopResends || this.now() > stop.until) {
-      if (stop && this.now() > stop.until) {
+    const over = Boolean(stop) && this.stopOver(stop);
+    if (!stop || !key || stop.resends >= TIMINGS.stopResends || over) {
+      if (over) {
         this.data.stop = undefined;
         this.save();
       }
@@ -992,7 +1078,7 @@ export class NetroApp {
     if (!stop || stop.pending) {
       return;
     }
-    if (this.now() > stop.until || stop.resends >= TIMINGS.stopResends) {
+    if (this.stopOver(stop) || stop.resends >= TIMINGS.stopResends) {
       this.data.stop = undefined;
       this.save();
       return;
@@ -1020,6 +1106,15 @@ export class NetroApp {
 
   // --- Start (sensitive: off by default) -------------------------------------
 
+  /**
+   * A stop still waiting to be sent holds the starts, within its 10 min only:
+   * a stop whose resends are all spent never holds them for good.
+   */
+  stopRunning() {
+    const stop = this.data.stop;
+    return Boolean(stop?.pending) && !this.stopOver(stop);
+  }
+
   checkStartAllowed() {
     if (!this.config?.allowStart) {
       throw this.refusal(ERRORS.startDisabled);
@@ -1032,28 +1127,26 @@ export class NetroApp {
   async startCommand(ith, received) {
     this.checkStartAllowed();
     const state = this.roles.controller;
-    const mono = received;
-    const wall = this.now();
     if (state.blocked) {
       throw this.refusal(ERRORS.keyRefused);
     }
     if (!this.storeOk) {
       throw this.refusal(ERRORS.storeUnreadable);
     }
-    if (state.pauseDue !== undefined && mono < state.pauseDue) {
+    if (state.pauseDue !== undefined && received < state.pauseDue) {
       throw this.refusal(state.quotaPause ? ERRORS.quota : ERRORS.paused);
     }
-    // The fresh read and the start itself.
-    if (this.quotaLeft(ROLES.CONTROLLER) < 2) {
+    // The fresh read and the start itself, and what a stop may need after them.
+    if (this.quotaLeft(ROLES.CONTROLLER) < 2 + API.stopReserve) {
       throw this.refusal(ERRORS.quota);
     }
     if (this.startInFlight) {
       throw this.refusal(ERRORS.busy);
     }
-    if (this.data.stop?.pending) {
+    if (this.stopRunning()) {
       throw this.refusal(ERRORS.stopRunning);
     }
-    if (this.data.start && wall < this.data.start.until) {
+    if (this.data.start && received < this.guardTimes(this.data.start, TIMINGS.startGuard).until) {
       throw this.refusal(ERRORS.justStarted);
     }
     if (!offeredZones(this.data.controller).some((z) => z.ith === ith)) {
@@ -1075,7 +1168,7 @@ export class NetroApp {
         throw this.refusal(ERRORS.configChanged);
       }
       this.checkStartAllowed();
-      if (this.data.stop?.pending) {
+      if (this.stopRunning()) {
         throw this.refusal(ERRORS.stopRunning);
       }
     };
@@ -1118,6 +1211,8 @@ export class NetroApp {
       // The guard is on disk before the first byte, or nothing leaves.
       const at = this.now();
       this.data.start = { zone: ith, at, until: at + TIMINGS.startGuard };
+      const guardAt = this.monotonic();
+      this.guardMono.set(this.data.start, { at: guardAt, until: guardAt + TIMINGS.startGuard });
       guarded = true;
       const saved = await this.within(this.save(), Math.max(0, deadline - this.monotonic()));
       if (!saved.ok || saved.value !== true) {
@@ -1140,7 +1235,7 @@ export class NetroApp {
             {
               ...o,
               sendWithin: Math.max(0, deadline - this.monotonic()),
-              timeout: Math.max(500, received + TIMINGS.commandSendBy + 800 - this.monotonic()),
+              timeout: Math.max(500, received + TIMINGS.commandAnswerBy - this.monotonic()),
               signal: abort.signal,
               beforeSend: () => {
                 stillValid();
@@ -1184,8 +1279,11 @@ export class NetroApp {
         case 'quota':
           this.onFailure(ROLES.CONTROLLER, err);
           throw this.refusal(ERRORS.quota);
-        default:
+        case 'refused':
           throw this.refusal(ERRORS.refused(reasonOf(err)));
+        default:
+          // Nothing reached Netro (no connection, no answer before it left).
+          throw this.refusal(ERRORS.notSent(reasonOf(err)));
       }
     } finally {
       this.startInFlight = false;
@@ -1337,16 +1435,18 @@ export class NetroApp {
         retried = true;
       }
     }
+    // Answered within the time Gladys gives the action: the current state otherwise.
+    const by = this.monotonic() + TIMINGS.checkWithin;
     if (this.polling) {
-      await this.polling;
+      await this.within(this.polling, by - this.monotonic());
     }
     const mono = this.monotonic();
     const due = Object.values(ROLES).some((role) => {
       const at = this.dueAt(role, mono);
       return at !== undefined && at <= mono;
     });
-    if (due || retried) {
-      await this.poll();
+    if ((due || retried) && this.monotonic() < by) {
+      await this.within(this.poll(), by - this.monotonic());
     }
     // A key still refused after its retry stays held.
     for (const role of Object.values(ROLES)) {

@@ -59,7 +59,14 @@ test/                  node --test on the SDK's fake Gladys, a fake Netro API
   header of src/app.js for the full rules, and keep docs/*.md in sync.
 - **Two clocks**: `monotonic` for every pace, pause, guard and deadline;
   `now` (wall) only for /data and the UTC day of the quota.
-- **Quota**: 2,000 calls a day per key; reads stop 100 calls before it.
+- **Quota**: 2,000 calls a day per key, commands counted; reads stop 100
+  calls before it; a start is refused unless its 2 calls leave
+  `API.stopReserve` (10) for a stop and its 3 resends.
+- **Guards** (start, stop pending or confirmed) live on `monotonic` in memory
+  (`guardTimes`, a WeakMap), their wall times only in /data, converted once at
+  the load. A secondary route (schedules, moistures, the sensor info.json)
+  never refuses a key.
+- New guards get a mutant in scripts/mutants.json and a test that kills it.
 - Versions belong to the Release workflow; the version is read from
   package.json at run time, never written in the code nor the tests.
 - Every user-visible change adds a line under `## [Unreleased]` in

@@ -44,6 +44,12 @@ export const API = {
    * (starting, stopping) and the "Check" button.
    */
   readReserve: 100,
+  /**
+   * Calls only a stop may spend (the stop and its 3 resends, plus a margin):
+   * a start is refused unsent unless its two calls (the fresh read and the
+   * start) leave at least this many; the reads stop well before (readReserve).
+   */
+  stopReserve: 10,
   /** Error codes of the Netro Public API (manual of 2021-03-03). */
   codes: { INVALID_KEY: 1, LIMIT: 3, INVALID_DEVICE: 4, INTERNAL: 5, PARAMETER: 6 },
 };
@@ -96,9 +102,11 @@ export const TIMINGS = {
   /** A zone moisture dated before this many days (server date) is not published. */
   moistureDays: 2,
   /** A command leaves within this many ms of its arrival, or is refused unsent. */
-  commandSendBy: 3500,
+  commandSendBy: 2800,
+  /** A command is answered within this many ms of its arrival (Gladys waits 5 s). */
+  commandAnswerBy: 3500,
   /** The read deciding a start must be over by then (it leaves room for the start). */
-  startReadBy: 2200,
+  startReadBy: 1800,
   /** Follow-up reads after a command. */
   followUps: [15_000, 45_000],
   /** After a start that may have left, no other start until a read shows it, or this long. */
@@ -118,6 +126,8 @@ export const TIMINGS = {
   quotaPauseMax: 25 * 60 * MINUTE,
   /** getConfig() failures: the next tries. */
   configRetries: [5000, 15_000, 60_000, 5 * MINUTE],
+  /** The "Check" button answers within this long (the action is given 30 s). */
+  checkWithin: 25_000,
   /** /data unreadable: read again on this timer. */
   storeRetry: 10_000,
   /** Saving /data, bounded (a slow volume never holds a command or the shutdown). */

@@ -158,6 +158,7 @@ export function sanitize(data, now = Date.now()) {
       resends: Number.isInteger(data.stop.resends)
         ? Math.min(Math.max(data.stop.resends, 0), TIMINGS.stopResends)
         : 0,
+      ...(data.stop.sticky === true ? { sticky: true } : {}),
       ...(finite(data.stop.server) ? { server: data.stop.server } : {}),
     };
   }

@@ -128,8 +128,8 @@
   {
     "name": "the option not checked again before the first byte",
     "file": "src/app.js",
-    "from": "      this.checkStartAllowed();\n      if (this.data.stop?.pending) {",
-    "to": "      if (this.data.stop?.pending) {"
+    "from": "      this.checkStartAllowed();\n      if (this.stopRunning()) {",
+    "to": "      if (this.stopRunning()) {"
   },
   {
     "name": "a stop not checked before the first byte of a start",
@@ -140,7 +140,7 @@
   {
     "name": "a second start inside the start guard",
     "file": "src/app.js",
-    "from": "if (this.data.start && wall < this.data.start.until) {",
+    "from": "if (this.data.start && received < this.guardTimes(this.data.start, TIMINGS.startGuard).until) {",
     "to": "if (false) {"
   },
   {
@@ -178,5 +178,113 @@
     "file": "src/app.js",
     "from": "      if (!zone || !zone.enabled) {",
     "to": "      if (!zone) {"
+  },
+  {
+    "name": "the commands not counted against the quota (reads only)",
+    "file": "src/app.js",
+    "from": "onLeave: () => this.countCall(role) }",
+    "to": "onLeave: () => read && this.countCall(role) }"
+  },
+  {
+    "name": "the code 3 pause not kept in /data",
+    "file": "src/app.js",
+    "from": "kept.pause = { until: wall + wait, failures: 1, quota: true };",
+    "to": "kept.pause = undefined;"
+  },
+  {
+    "name": "a start during a 429 pause",
+    "file": "src/app.js",
+    "from": "if (state.pauseDue !== undefined && received < state.pauseDue) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a start may spend the calls kept for a stop",
+    "file": "src/app.js",
+    "from": "< 2 + API.stopReserve) {",
+    "to": "< 2) {"
+  },
+  {
+    "name": "a 5xx pause not capped at 6 h in memory",
+    "file": "src/app.js",
+    "from": "const wait = Math.min(Math.max(err.retryAfter ?? grown, TIMINGS.pauseMin), TIMINGS.pauseMax);",
+    "to": "const wait = Math.max(err.retryAfter ?? grown, TIMINGS.pauseMin);"
+  },
+  {
+    "name": "a forced read during a pause",
+    "file": "src/app.js",
+    "from": "due = Math.min(due, Math.max(mono, state.pauseDue ?? mono));",
+    "to": "due = Math.min(due, mono);"
+  },
+  {
+    "name": "a code 1 on schedules.json refuses the key",
+    "file": "src/app.js",
+    "from": "// Secondary: the zones stay unknown, the rest is published.",
+    "to": "if (err?.kind === 'key') throw err;"
+  },
+  {
+    "name": "the identity not checked on the fresh read of a start",
+    "file": "src/app.js",
+    "from": "        this.checkIdentity(info, ROLES.CONTROLLER);\n      } catch (err) {",
+    "to": "      } catch (err) {"
+  },
+  {
+    "name": "a code 1 or 4 on the sensor info.json refuses the key",
+    "file": "src/app.js",
+    "from": "['wrongKind', 'quota', 'busy', 'reserve']",
+    "to": "['key', 'wrongKind', 'quota', 'busy', 'reserve']"
+  },
+  {
+    "name": "the sticky stop guard dropped by sanitize",
+    "file": "src/store.js",
+    "from": "      ...(data.stop.sticky === true ? { sticky: true } : {}),\n",
+    "to": ""
+  },
+  {
+    "name": "no follow-up read of a stop guard alive at a restart",
+    "file": "src/app.js",
+    "from": "      this.followStopGuard();\n",
+    "to": "      void 0;\n"
+  },
+  {
+    "name": "the stop guard ends on the wall clock",
+    "file": "src/app.js",
+    "from": "return this.monotonic() > this.guardTimes(stop, TIMINGS.stopPending).until;",
+    "to": "return this.now() > stop.until;"
+  },
+  {
+    "name": "the start guard ends on the wall clock",
+    "file": "src/app.js",
+    "from": "received < this.guardTimes(this.data.start, TIMINGS.startGuard).until",
+    "to": "this.now() < this.data.start.until"
+  },
+  {
+    "name": "a 503 or code 3 on a stop does not pause the reads",
+    "file": "src/app.js",
+    "from": "if (err?.kind === 'busy' || err?.kind === 'quota') {\n          // The reads",
+    "to": "if (false) {\n          // The reads"
+  },
+  {
+    "name": "the \"Check\" button waits a hung read without bound",
+    "file": "src/app.js",
+    "from": "await this.within(this.polling, by - this.monotonic());",
+    "to": "await this.polling;"
+  },
+  {
+    "name": "a start that never left answered \"Netro refused\"",
+    "file": "src/app.js",
+    "from": "throw this.refusal(ERRORS.notSent(reasonOf(err)));",
+    "to": "throw this.refusal(ERRORS.refused(reasonOf(err)));"
+  },
+  {
+    "name": "a command answered after 3.5 s (4.3 s)",
+    "file": "src/constants.js",
+    "from": "commandAnswerBy: 3500,",
+    "to": "commandAnswerBy: 4300,"
+  },
+  {
+    "name": "a stop with its resends spent holds the starts for good",
+    "file": "src/app.js",
+    "from": "return Boolean(stop?.pending) && !this.stopOver(stop);",
+    "to": "return Boolean(stop?.pending);"
   }
 ]

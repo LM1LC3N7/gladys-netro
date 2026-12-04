@@ -223,6 +223,11 @@ export const ERRORS = {
   ),
   refused: (reason) =>
     both(`Netro refused the command (${reason}).`, `Netro a refusé la commande (${reason}).`),
+  notSent: (reason) =>
+    both(
+      `Netro could not be reached (${reason}): nothing sent.`,
+      `Netro n'a pas pu être joint (${reason}) : rien n'a été envoyé.`,
+    ),
   sentUnconfirmed: (reason) =>
     both(
       `Command sent, without confirmation (${reason}): check the controller in a minute.`,

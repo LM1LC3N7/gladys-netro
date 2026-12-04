@@ -28,6 +28,18 @@
 - [ ] An HTTPS test on a local TLS server (the kit certificates were left out
       of the repository on purpose).
 
+## Next patch
+
+- [ ] A guard of /data dated in the future (the wall clock set back across a
+      restart) is dropped by `sanitize` (mutant "a guard dated in the future
+      kept"): a pending stop is then lost at that restart. Bring it back with
+      `at` clamped to now instead, with a test.
+
+## Mutants
+
+- Equivalent, not killed: "the stop resends without limit" (the bound of
+  `armStopRetry` removed): `resendStop` checks the same bound before sending.
+
 ## Decisions
 
 - Version 0.1.0 set by hand in package.json, package-lock.json, the manifest
@@ -104,3 +116,14 @@
   previous one until a read shows it watering: a scene starting several zones
   in a row gets the later ones refused ("a zone was started just now"). Stops
   are never limited (a scene stopping 5 zones sends 5 stops).
+- Review r1 (2026-12-04): a start is refused unless its two calls leave
+  `API.stopReserve` (10) for a stop and its 3 resends; the commands are counted
+  like the reads. Commands leave within 2.8 s and are answered within 3.5 s
+  (the fresh read of a start within 1.8 s); an answer under 1 s is not
+  possible while the answer says whether Netro took the command (cloud round
+  trip). The start and stop guards live on the monotonic clock (`guardTimes`),
+  their wall times only in /data, converted once at the load. `sticky` is kept
+  in /data; a stop guard alive at a restart gets its follow-up reads. A pending
+  stop holds the starts for its 10 minutes only. A code 1 or 4 on the sensor
+  info.json is logged, never a refusal. A 429/5xx/code 3 on a stop pauses the
+  reads; "Check" answers within 25 s; `stop()` writes /data after the queue.
