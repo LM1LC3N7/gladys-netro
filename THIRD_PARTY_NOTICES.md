@@ -18,3 +18,5 @@ integrations. It is used by the tests only and is not in the Docker image.
 ## Runtime dependency
 
 `@gladysassistant/integration-sdk` (Apache-2.0), installed from npm.
+
+Netro and its logo are trademarks of Netro Inc.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Netro Inc..

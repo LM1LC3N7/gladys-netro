@@ -116,3 +116,5 @@ confirmation » et relit le programmateur 15 et 45 secondes plus tard.
   Netro : son nom peut rester « Netro Whisperer ». Une erreur de `info.json`
   pour la sonde n'empêche jamais de la lire : seule `sensor_data.json` peut faire
   refuser son numéro de série.
+
+Netro et son logo sont des marques de Netro Inc.. Cette intégration est non officielle, sans lien avec Netro Inc. ni approuvée par Netro Inc..

@@ -44,6 +44,7 @@
 
 ## Decisions
 
+- **Logo (2026-12-05)**: none. netrohome.com: no press kit, media page or brand rules; logo not used, notice kept.
 - Version 0.1.0 set by hand in package.json, package-lock.json, the manifest
   and the `docker_image` tag; the version is read from package.json at run
   time (User-Agent), never written in the code nor the tests.

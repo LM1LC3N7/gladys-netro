@@ -104,3 +104,5 @@ confirmation" and reads the controller 15 and 45 seconds later.
   its name may stay "Netro Whisperer". An error of `info.json` for the sensor
   never keeps it from being read: only `sensor_data.json` can get its serial
   number refused.
+
+Netro and its logo are trademarks of Netro Inc.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Netro Inc..
