@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-05
+
 ### Changed
 
 - Trademark notice for Netro and its logo (README, docs, third-party notices)
@@ -38,5 +40,6 @@ the notes of the version's GitHub Release.
   still sent again); the "Check" button answers within 25 s.
 - A stop that could never leave holds the starts for its 10 minutes only.
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-netro/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/LM1LC3N7/gladys-netro/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/LM1LC3N7/gladys-netro/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/LM1LC3N7/gladys-netro/releases/tag/v0.1.1

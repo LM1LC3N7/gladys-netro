@@ -1,6 +1,6 @@
 {
   "name": "gladys-netro",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Gladys Assistant external integration for Netro sprinkler controllers (Sprite, Spark, Pixie) and Whisperer sensors through the official Netro Public API: status, zones, soil moisture, manual watering (off by default) and stop. Unofficial, not affiliated with Netro Inc.",
   "type": "module",
