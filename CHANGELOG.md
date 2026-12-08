@@ -10,6 +10,10 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Changed
+
+- Trademark notice: fixed the punctuation of the holder name (Netro, Inc.)
+
 ## [0.1.2] - 2026-12-05
 
 ### Changed

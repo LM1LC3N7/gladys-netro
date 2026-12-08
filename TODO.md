@@ -130,3 +130,4 @@
   stop holds the starts for its 10 minutes only. A code 1 or 4 on the sensor
   info.json is logged, never a refusal. A 429/5xx/code 3 on a stop pauses the
   reads; "Check" answers within 25 s; `stop()` writes /data after the queue.
+- 2026-12-08 — Trademark holder: Netro, Inc., read in the privacy policy https://www.netrohome.com/privacy.

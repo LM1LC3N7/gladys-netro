@@ -5,7 +5,7 @@ Pixie) and, if you have one, a **Whisperer** sensor to Gladys, through the
 **official Netro Public API** (`api.netrohome.com`). An internet connection is
 needed: Netro offers no local API.
 
-Unofficial integration, not affiliated with Netro Inc.
+Unofficial integration, not affiliated with Netro, Inc.
 
 Never tested with a real device: it was written from the manual of the Netro Public API and checked
 against a fake server giving its answers.
@@ -105,4 +105,4 @@ confirmation" and reads the controller 15 and 45 seconds later.
   never keeps it from being read: only `sensor_data.json` can get its serial
   number refused.
 
-Netro and its logo are trademarks of Netro Inc.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Netro Inc..
+Netro and its logo are trademarks of Netro, Inc. This integration is unofficial and is not affiliated with, endorsed or sponsored by Netro, Inc.

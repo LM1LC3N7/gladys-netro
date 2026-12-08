@@ -3,7 +3,7 @@
 Unofficial [Gladys Assistant](https://gladysassistant.com) external
 integration for the **Netro** sprinkler controllers (Sprite, Spark, Pixie) and
 the **Whisperer** sensors, through the official Netro Public API (cloud, the
-serial number of each device is its key). Not affiliated with Netro Inc.
+serial number of each device is its key). Not affiliated with Netro, Inc.
 
 - The controller: status, watering now, standby, a "Stop all watering" button.
 - Each enabled zone: watering now, soil moisture (estimated daily by Netro),
@@ -39,4 +39,4 @@ See [CLAUDE.md](CLAUDE.md) for the architecture and the rules, and
 
 Apache-2.0. Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Netro and its logo are trademarks of Netro Inc.. This integration is unofficial and is not affiliated with, endorsed or sponsored by Netro Inc..
+Netro and its logo are trademarks of Netro, Inc. This integration is unofficial and is not affiliated with, endorsed or sponsored by Netro, Inc.

@@ -5,7 +5,7 @@ Spark, Pixie) et, si vous en avez une, une sonde **Whisperer**, par l'**API
 publique officielle de Netro** (Netro Public API, `api.netrohome.com`). Il faut
 une connexion à internet : Netro n'offre pas d'API locale.
 
-Intégration non officielle, sans lien avec Netro Inc.
+Intégration non officielle, sans lien avec Netro, Inc.
 
 Jamais testé avec un vrai appareil : elle a été écrite d'après le manuel de l'API publique de Netro et
 vérifiée sur un faux serveur qui en reprend les réponses.
@@ -117,4 +117,4 @@ confirmation » et relit le programmateur 15 et 45 secondes plus tard.
   pour la sonde n'empêche jamais de la lire : seule `sensor_data.json` peut faire
   refuser son numéro de série.
 
-Netro et son logo sont des marques de Netro Inc.. Cette intégration est non officielle, sans lien avec Netro Inc. ni approuvée par Netro Inc..
+Netro et son logo sont des marques de Netro, Inc. Cette intégration est non officielle, sans lien avec Netro, Inc. ni approuvée par Netro, Inc.
